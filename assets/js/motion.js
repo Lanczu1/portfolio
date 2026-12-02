@@ -10,6 +10,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const lite = window.matchMedia('(hover: none), (pointer: coarse), (max-width: 960px)').matches;
   const pad = (n) => String(n).padStart(2, '0');
   // read live, so a light/dark switch is picked up
   const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--sig').trim() || '#2648e6';
@@ -55,11 +56,16 @@
     el.dataset.text = text;
     const len = text.length;
     const o = { p: 0 };
+    let last = 0;
     return gsap.to(o, {
       p: 1,
       duration,
       ease: 'none',
       onUpdate: () => {
+        // rewriting the label is a layout; ~20 updates a second reads the same and costs a third
+        const now = performance.now();
+        if (now - last < 50) return;
+        last = now;
         const settled = Math.floor(o.p * len);
         let html = '';
         for (let i = 0; i < len; i++) {
@@ -72,6 +78,13 @@
       onComplete: () => { el.textContent = text; }
     });
   }
+
+  // Looping CSS animations inside an element pause while it is off screen (see perf.css)
+  const offscreenIO = new IntersectionObserver((entries) => {
+    entries.forEach((en) => en.target.classList.toggle('is-offscreen', !en.isIntersecting));
+  });
+  function pauseOffscreen(el) { if (el) offscreenIO.observe(el); }
+  ['.ticker', '.hero-scroll', '.vf-meter'].forEach((s) => $$(s).forEach(pauseOffscreen));
 
   /* ---------- 1. Scroll progress + playback HUD ---------- */
   const bar = $('#progress-bar');
@@ -112,7 +125,17 @@
     gsap.fromTo(hudNo, { opacity: 0.2 }, { opacity: 1, duration: 0.4 });
   };
 
+  // Section offsets are cached on refresh instead of read on every scroll frame
+  const footer = $('.footer');
+  let footerTop = Infinity;
+  const measure = () => {
+    scenes.forEach((s) => { s.top = s.el.offsetTop; });
+    footerTop = footer ? footer.offsetTop : Infinity;
+  };
+  measure();
+
   const placeMarkers = () => {
+    measure();
     $$('b', track).forEach((b) => b.remove());
     const max = ScrollTrigger.maxScroll(window) || 1;
     scenes.slice(1).forEach((s) => {
@@ -126,17 +149,20 @@
   const sceneAt = (y) => {
     const line = y + window.innerHeight * 0.5;
     let hit = scenes[0];
-    scenes.forEach((s) => { if (s.el.offsetTop <= line) hit = s; });
+    scenes.forEach((s) => { if (s.top <= line) hit = s; });
     return hit;
   };
   setScene(scenes[0]);
 
-  const footer = $('.footer');
+  // The HUD is display:none on small screens; skip all of its per-scroll work there.
+  const hudMQ = window.matchMedia('(max-width: 960px)');
   let scrubTimer;
+  let scrubbing = false;
   ScrollTrigger.create({
     start: 0,
     end: 'max',
     onUpdate: (self) => {
+      if (hudMQ.matches) return;
       const p = self.progress;
       const y = self.scroll();
       hudTC.textContent = toTC(p * REEL_MS);
@@ -144,11 +170,10 @@
       hudHead.style.left = `calc(${(p * 100).toFixed(2)}% - 1px)`;
       setScene(sceneAt(y));
       // on after the hero, off once the footer comes in (it has its own back-to-top)
-      const footerTop = footer ? footer.offsetTop : Infinity;
       hud.classList.toggle('is-on', y > window.innerHeight * 0.6 && y + window.innerHeight < footerTop + 40);
-      hud.classList.add('is-scrubbing');
+      if (!scrubbing) { scrubbing = true; hud.classList.add('is-scrubbing'); }
       clearTimeout(scrubTimer);
-      scrubTimer = setTimeout(() => hud.classList.remove('is-scrubbing'), 180);
+      scrubTimer = setTimeout(() => { scrubbing = false; hud.classList.remove('is-scrubbing'); }, 180);
     }
   });
   ScrollTrigger.addEventListener('refresh', placeMarkers);
@@ -246,8 +271,9 @@
       });
     }
 
-    // Light leak breathes on its own
-    gsap.to(glows, { scale: 1.18, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: 1.3 });
+    // Light leak breathes on its own (desktop only: on phones it is a constant repaint
+    // of two large gradients for a barely visible effect)
+    if (!lite) gsap.to(glows, { scale: 1.18, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: 1.3 });
 
     // Scrolling out of the hero: copy lifts away, viewfinder pushes back
     gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.6 } })
@@ -305,8 +331,9 @@
         { xPercent: dir < 0 ? -25 : 0, ease: 'none',
           scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.4 } });
     });
-    // shapes between the words spin with the scroll
-    gsap.to('.kinetic-row i', {
+    // shapes between the words spin with the scroll (desktop: on phones this repaints
+    // the whole giant text row every scroll frame)
+    if (!lite) gsap.to('.kinetic-row i', {
       rotation: '+=360', ease: 'none',
       scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.4 }
     });
@@ -338,6 +365,8 @@
   /* ---------- 9b. EcoBud mascot pops onto its card and says hi ---------- */
   const mascot = $('#mascot');
   if (mascot) {
+    // its five looping part animations pause while it is off screen
+    pauseOffscreen(mascot);
     const greet = () => {
       mascot.classList.add('is-greeting');
       gsap.delayedCall(2.6, () => mascot.classList.remove('is-greeting'));

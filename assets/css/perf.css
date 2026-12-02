@@ -1,0 +1,38 @@
+/* ==========================================================================
+   Mobile performance. Loaded last.
+   Phones and tablets get the same look with fewer expensive paints:
+   no live blur filters, fewer always-on GPU layers, and offscreen loops paused.
+   ========================================================================== */
+
+@media (hover: none), (pointer: coarse), (max-width: 960px) {
+  /* A blurred layer that also scales would be re-rasterised every frame.
+     The radial gradients are already soft, so the extra blur is dropped. */
+  .hero-glow { filter: none; }
+  .hero-glow span { will-change: auto; }
+
+  /* Backdrop blur re-samples the page under the nav on every scroll frame */
+  .nav.is-scrolled,
+  .hud {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .nav.is-scrolled { background: rgba(250, 250, 248, 0.97); }
+  [data-theme="dark"] .nav.is-scrolled { background: rgba(13, 16, 21, 0.97); }
+
+  /* Hundreds of split letters/words each holding a GPU layer eats mobile memory
+     and causes stutter. GSAP promotes them only while they animate. */
+  .w > span,
+  .hero-title .ch,
+  .footer-mark .ch,
+  .project-media .device-browser,
+  .project-media .device-phone,
+  .badge-medal img { will-change: auto; }
+}
+
+/* Looping animations stop while their element is off screen (class set in motion.js) */
+.is-offscreen,
+.is-offscreen *,
+.is-offscreen::before,
+.is-offscreen::after,
+.is-offscreen *::before,
+.is-offscreen *::after { animation-play-state: paused !important; }
