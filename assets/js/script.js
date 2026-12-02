@@ -24,6 +24,11 @@
 
   gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, Flip);
   gsap.defaults({ ease: 'power3.out' });
+  // Phones resize the viewport whenever the address bar shows or hides; recalculating
+  // every trigger then causes a visible hitch mid-scroll.
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  // Touch devices / small screens: same choreography, lighter effects.
+  const lite = window.matchMedia('(hover: none), (pointer: coarse), (max-width: 960px)').matches;
 
   initStatic();
 
@@ -36,12 +41,25 @@
     return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(f)}`;
   };
 
-  const liveTC = $$('#vf-tc, #monitor-tc');
-  const t0 = performance.now();
-  gsap.ticker.add(() => {
-    const tc = toTC(performance.now() - t0);
-    liveTC.forEach((el) => { el.textContent = tc; });
-  });
+  // Live timecodes: only write while on screen, and only when the value changes,
+  // so they don't force a text layout on every frame of every scroll.
+  const liveTC = $$('#vf-tc, #monitor-tc').filter((el) => el.offsetParent !== null);
+  const visibleTC = new Set();
+  if (liveTC.length) {
+    const t0 = performance.now();
+    let lastTC = '';
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => (en.isIntersecting ? visibleTC.add(en.target) : visibleTC.delete(en.target)));
+    });
+    liveTC.forEach((el) => io.observe(el));
+    gsap.ticker.add(() => {
+      if (!visibleTC.size) return;
+      const tc = toTC(performance.now() - t0);
+      if (tc === lastTC) return;
+      lastTC = tc;
+      visibleTC.forEach((el) => { el.textContent = tc; });
+    });
+  }
 
   /* ---------------- Split headings into masked words ---------------- */
   function splitWords(el) {
@@ -212,7 +230,7 @@
   });
 
   /* ---------------- Ticker leans with scroll velocity ---------------- */
-  if (!reduce) {
+  if (!reduce && !lite) {
     const skew = gsap.quickTo('.ticker-track', 'skewX', { duration: 0.5, ease: 'power3' });
     ScrollTrigger.create({
       onUpdate: (self) => skew(gsap.utils.clamp(-8, 8, self.getVelocity() / -300))
@@ -270,7 +288,10 @@
       .from(p.querySelector('.project-title'), { yPercent: 40 * D, opacity: 0, duration: 1, ease: 'expo.out' }, '<0.1')
       .from(p.querySelectorAll('.project-info > :not(.project-title)'), { y: 20 * D, opacity: 0, duration: 0.8, stagger: 0.07 }, '<0.15')
       .from(p.querySelector('.device-browser, .tiktok-frame, .shorts-grid'),
-        reduce ? { opacity: 0, duration: 1 } : { clipPath: 'inset(0 100% 0 0)', duration: 1.2, ease: 'expo.inOut' }, 0.1);
+        reduce ? { opacity: 0, duration: 1 }
+          // phones: a GPU-only slide + fade; animating clip-path repaints the whole screenshot every frame
+          : lite ? { y: 40, opacity: 0, duration: 1, ease: 'expo.out', clearProps: 'transform' }
+          : { clipPath: 'inset(0 100% 0 0)', duration: 1.2, ease: 'expo.inOut' }, 0.1);
 
     // phone slides up, then drifts with a light parallax
     if (phone) {
@@ -389,8 +410,9 @@
         const at = k * 0.09;
         tl.to(card, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out' }, at)
           .fromTo(medal,
-            reduce ? { scale: 0.85, opacity: 0 } : { rotationY: -540, scale: 0.4, transformPerspective: 700 },
-            { rotationY: 0, scale: 1, opacity: 1, duration: reduce ? 0.8 : 1.4, ease: 'expo.out', clearProps: 'transform',
+            // phones: a scale-in instead of a 3D coin spin (the spin re-renders the drop shadow every frame)
+            reduce || lite ? { scale: reduce ? 0.85 : 0.5, opacity: 0 } : { rotationY: -540, scale: 0.4, transformPerspective: 700 },
+            { rotationY: 0, scale: 1, opacity: 1, duration: reduce ? 0.8 : lite ? 0.9 : 1.4, ease: 'expo.out', clearProps: 'transform',
               onComplete: () => {
                 card.classList.add('unlocked');
                 const sheen = $('.badge-sheen', card);

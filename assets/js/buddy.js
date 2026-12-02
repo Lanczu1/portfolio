@@ -54,8 +54,8 @@
   const panel = $('#buddy-panel');
   if (!buddy || !btn || !panel) return;
 
-  // full-body emote for each section (assets/images/lance/full-<pose>.png)
-  const POSE = (n) => `assets/images/lance/full-${n}.png`;
+  // full-body emote for each section (assets/images/lance/full-<pose>.webp)
+  const POSE = (n) => `assets/images/lance/full-${n}.webp`;
   const scenes = [
     { id: 'home',           pose: 'present', say: "Hi! I'm Lance. Click me to get in touch." },
     { id: 'about',          pose: 'left',    say: "That's me: a 4th-year BS IT student and developer." },
@@ -94,10 +94,20 @@
   };
   img.addEventListener('animationend', (e) => { if (e.animationName === 'buddy-hop') img.classList.remove('is-swap'); });
 
+  // Section positions are measured once and on resize/load, not on every scroll frame
+  // (measuring all of them per frame forced a layout and caused scroll stutter on phones).
+  const measure = () => {
+    scenes.forEach((s) => { s.top = s.el.getBoundingClientRect().top + window.scrollY; });
+  };
+  measure();
+  window.addEventListener('load', measure);
+  window.addEventListener('resize', () => { clearTimeout(measure._t); measure._t = setTimeout(measure, 150); }, { passive: true });
+  if (window.ScrollTrigger) ScrollTrigger.addEventListener('refresh', measure);
+
   const sceneAt = () => {
     const line = window.scrollY + window.innerHeight * 0.45;
     let hit = scenes[0];
-    scenes.forEach((s) => { if (s.el.getBoundingClientRect().top + window.scrollY <= line) hit = s; });
+    scenes.forEach((s) => { if (s.top <= line) hit = s; });
     return hit;
   };
 
