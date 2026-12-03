@@ -165,7 +165,8 @@
       if (hudMQ.matches) return;
       const p = self.progress;
       const y = self.scroll();
-      hudTC.textContent = toTC(p * REEL_MS);
+      const tc = toTC(p * REEL_MS);
+      if (tc !== hudTC.textContent) hudTC.textContent = tc;
       hudFill.style.transform = `scaleX(${p})`;
       hudHead.style.left = `calc(${(p * 100).toFixed(2)}% - 1px)`;
       setScene(sceneAt(y));
@@ -273,7 +274,11 @@
 
     // Light leak breathes on its own (desktop only: on phones it is a constant repaint
     // of two large gradients for a barely visible effect)
-    if (!lite) gsap.to(glows, { scale: 1.18, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: 1.3 });
+    // It only runs while the hero is on screen.
+    if (!lite) {
+      const breathe = gsap.to(glows, { scale: 1.18, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, stagger: 1.3 });
+      ScrollTrigger.create({ trigger: hero, start: 'top bottom', end: 'bottom top', onToggle: (self) => breathe.paused(!self.isActive) });
+    }
 
     // Scrolling out of the hero: copy lifts away, viewfinder pushes back
     gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.6 } })
