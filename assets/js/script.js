@@ -574,3 +574,104 @@
     }
   }
 })();
+
+/* Videos marked data-autoplay play while on screen and pause when scrolled away.
+   - Copies of the same video share one timestamp: the next copy you scroll to picks up where the last one stopped.
+   - Each play tries sound first. Browsers block sound until the visitor has clicked, tapped or pressed a key
+     (Chrome sometimes allows it on sites the visitor plays media on often), so when sound is blocked the video
+     plays muted with a "Tap for sound" button, and sound comes on at the first click or tap anywhere.
+   - If the visitor mutes a video with its controls, the autoplay videos stay muted. */
+(() => {
+  const vids = [...document.querySelectorAll('video[data-autoplay]')];
+  if (!vids.length || !('IntersectionObserver' in window)) return;
+
+  const visible = new Set();
+  const sharedTime = new Map();
+  let userMuted = false;
+
+  const keyOf = (v) => (v.querySelector('source') || v).getAttribute('src');
+  const remember = (v) => sharedTime.set(keyOf(v), v.currentTime);
+  const setMuted = (v, m) => { if (v.muted !== m) { v.dataset.auto = '1'; v.muted = m; } };
+
+  const hint = (v) => {
+    const btn = v.parentElement.querySelector('.vid-sound');
+    if (btn) btn.hidden = !(v.muted && !userMuted && !v.paused);
+  };
+
+  const seekToShared = (v) => {
+    const t = sharedTime.get(keyOf(v));
+    if (t == null || Math.abs(v.currentTime - t) < 0.3) return;
+    if (v.readyState >= 1) v.currentTime = t;
+    else v.addEventListener('loadedmetadata', () => { v.currentTime = sharedTime.get(keyOf(v)) ?? t; }, { once: true });
+  };
+
+  const start = (v) => {
+    seekToShared(v);
+    setMuted(v, userMuted);
+    v.play().catch(() => {
+      if (!v.muted) { setMuted(v, true); v.play().catch(() => {}); }
+    });
+  };
+
+  const unmuteVisible = () => {
+    if (userMuted) return;
+    visible.forEach((v) => { setMuted(v, false); hint(v); });
+  };
+
+  vids.forEach((v) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vid-sound';
+    btn.hidden = true;
+    btn.textContent = 'Tap for sound';
+    btn.addEventListener('click', (e) => { e.stopPropagation(); userMuted = false; unmuteVisible(); });
+    v.parentElement.style.position ||= 'relative';
+    v.parentElement.appendChild(btn);
+
+    ['timeupdate', 'pause', 'seeked'].forEach((t) => v.addEventListener(t, () => remember(v)));
+    ['play', 'pause'].forEach((t) => v.addEventListener(t, () => hint(v)));
+    v.addEventListener('volumechange', () => {
+      if (v.dataset.auto) { delete v.dataset.auto; } else { userMuted = v.muted; }
+      hint(v);
+    });
+  });
+
+  ['pointerdown', 'keydown', 'touchend'].forEach((t) =>
+    window.addEventListener(t, unmuteVisible, { capture: true, passive: true })
+  );
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(({ target: v, isIntersecting }) => {
+      if (isIntersecting) {
+        visible.add(v);
+        start(v);
+      } else {
+        visible.delete(v);
+        if (!v.paused) v.pause();
+      }
+    });
+  }, { threshold: 0.5 });
+  vids.forEach((v) => io.observe(v));
+})();
+
+/* YouTube embeds load YouTube's player (around 1 MB of script each) only when tapped.
+   Until then each one is a thumbnail with a play button, which keeps scrolling light on phones. */
+(() => {
+  document.querySelectorAll('.short-frame iframe[src*="youtube"]').forEach((frame) => {
+    const m = frame.src.match(/embed\/([\w-]{6,})/);
+    if (!m) return;
+    const id = m[1];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'yt-facade';
+    btn.setAttribute('aria-label', `Play: ${frame.title || 'YouTube video'}`);
+    btn.innerHTML = `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async"><span class="yt-play" aria-hidden="true"></span>`;
+    btn.addEventListener('click', () => {
+      const url = new URL(frame.src);
+      url.searchParams.set('autoplay', '1');
+      frame.src = url.toString();
+      btn.replaceWith(frame);
+    }, { once: true });
+    frame.replaceWith(btn);
+  });
+})();
