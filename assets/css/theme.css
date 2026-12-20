@@ -72,7 +72,7 @@ body { line-height: 1.6; }
 .service h3 { font-size: clamp(1.35rem, 2vw, 1.6rem); line-height: 1.15; letter-spacing: -0.02em; margin-top: 18px; }
 .edu h3 { font-size: clamp(1.5rem, 2.4vw, 1.9rem); line-height: 1.1; letter-spacing: -0.02em; }
 .tl-clip h3 { font-size: 1.15rem; line-height: 1.15; letter-spacing: -0.02em; }
-.about-statement { font-size: clamp(1.7rem, 3vw, 2.6rem); line-height: 1.18; font-weight: 600; letter-spacing: -0.03em; }
+.about-statement { font-size: clamp(1.7rem, 2.75vw, 2.45rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
 .loader-name { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.05; }
 
 .sec-title em,
@@ -235,18 +235,28 @@ body { line-height: 1.6; }
 
 /* About */
 .objective {
-  border-left: 0;
-  padding: 22px 24px;
+  padding: 20px 24px;
+  border: 1px solid rgba(38, 72, 230, 0.16);
   border-radius: var(--r);
   background: var(--sig-soft);
-  font-size: 1.3rem;
+  font-family: var(--f-display);
+  font-size: clamp(1.04rem, 1.2vw, 1.14rem);
+  font-weight: 500;
+  line-height: 1.44;
+  letter-spacing: -0.015em;
   color: var(--bone);
 }
-.about-facts { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--ink-2); }
-.about-facts div { padding: 14px 18px; }
-.about-facts div:nth-child(odd) { padding-right: 18px; }
-.about-facts div:nth-child(even) { padding-left: 18px; }
-.about-facts div:nth-last-child(-n + 2) { border-bottom: 0; }
+.objective-label { font-weight: 600; }
+.about-facts {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  background: var(--ink-2);
+  box-shadow: var(--shadow);
+}
+.section:nth-of-type(even) .about-facts { background: var(--ink); }
+.about-facts div { padding: 16px 20px; }
+.about-facts dd { font-weight: 600; letter-spacing: -0.01em; }
 
 /* Services as cards */
 .services { border: 0; gap: 16px; }
@@ -269,9 +279,17 @@ body { line-height: 1.6; }
 .toolkit-grid { border: 0; gap: 16px; }
 .tk-group { border: 1px solid var(--line); border-radius: var(--r); background: var(--ink-2); }
 .section:nth-of-type(even) .tk-group { background: var(--ink); }
-.tk-list li { border-radius: 999px; padding: 6px 13px; font-size: 0.88rem; background: var(--ink-2); }
+.tk-list li { border-radius: 999px; padding: 7px 13px 7px 11px; font-size: 0.88rem; background: var(--ink-2); }
 .tk-list li:hover { background: var(--bone); color: var(--ink-2); }
-.tk-strong .tk-list li { background: none; font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -0.03em; }
+.tk-strong .tk-list li {
+  border-radius: 0;
+  padding: 10px 0;
+  background: none;
+  font-size: clamp(1.4rem, 2.1vw, 1.85rem);
+  letter-spacing: -0.03em;
+}
+.tk-strong .tk-list li:first-child { padding-top: 2px; }
+.tk-strong .tk-list li:last-child { padding-bottom: 0; }
 .toolkit .sub-label { border-bottom: 0; padding-bottom: 16px; }
 
 /* ---------- Projects ---------- */
@@ -526,9 +544,12 @@ body { line-height: 1.6; }
 }
 @media (max-width: 720px) {
   .project-eco .project-media .device-phone { right: -8px; bottom: -10px; }
-  .about-facts div:nth-last-child(-n + 2) { border-bottom: 1px solid var(--line); }
-  .about-facts div:last-child { border-bottom: 0; }
+  .objective { padding: 18px 20px; }
+  .about-facts div { padding: 14px 16px; }
   .monitor-notes { gap: 8px; }
+}
+@media (max-width: 480px) {
+  .about-facts div { padding: 12px 14px; }
 }
 
 /* ---------- EcoBud mascot (top right of the EcoBud card) ---------- */
@@ -646,6 +667,7 @@ body { line-height: 1.6; }
 }
 
 [data-theme="dark"] .nav.is-scrolled { background: rgba(13, 16, 21, 0.85); }
+[data-theme="dark"] .objective { border-color: rgba(111, 137, 255, 0.22); }
 [data-theme="dark"] .btn-solid { box-shadow: 0 8px 22px -10px rgba(111, 137, 255, 0.55); }
 [data-theme="dark"] .btn-solid::before { background: #ffffff; }
 [data-theme="dark"] .btn-solid:hover { color: #0d1015; }
