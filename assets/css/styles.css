@@ -628,7 +628,8 @@ em { font-style: normal; }
 .ticker-track span { font-size: clamp(2.2rem, 5vw, 4rem); white-space: nowrap; }
 .ticker-track span.o { color: transparent; -webkit-text-stroke: 1px var(--bone-2); }
 .ticker-track .i { width: 26px; height: 26px; color: var(--sig); }
-@keyframes ticker { to { transform: translateX(-50%); } }
+/* --loop is the exact width of one word set, measured in motion.js */
+@keyframes ticker { to { transform: translateX(var(--loop, -50%)); } }
 
 /* ---------- Sections ---------- */
 .section {

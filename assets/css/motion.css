@@ -325,6 +325,7 @@
   height: clamp(18px, 2.6vw, 38px);
   border-radius: 50%;
   border: 2px solid var(--sig);
+  rotate: var(--spin, 0deg);
 }
 .kinetic-row:nth-child(2) i { border-radius: 0; background: var(--bone); border: 0; transform: rotate(45deg); }
 
