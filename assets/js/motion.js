@@ -86,6 +86,38 @@
   function pauseOffscreen(el) { if (el) offscreenIO.observe(el); }
   ['.ticker', '.hero-scroll', '.vf-meter'].forEach((s) => $$(s).forEach(pauseOffscreen));
 
+  /* ---------- 0. Endless text bands ---------- */
+  // The HTML holds two copies of each word set. Repeat the set until the row covers the
+  // screen plus the distance it slides, so wide or zoomed-out windows show no empty space.
+  const bands = [
+    ...$$('.ticker-track').map((row) => ({ row, slide: 1 })),
+    ...$$('.kinetic-row').map((row) => ({ row, slide: 0.5 }))
+  ].map((b) => ({ ...b, set: [...b.row.children].slice(0, b.row.children.length / 2), unit: 0 }));
+
+  // Returns true when a word set changed width
+  function fillBands() {
+    let changed = false;
+    bands.forEach((band) => {
+      const { row, slide, set } = band;
+      const n = set.length;
+      const unit = row.children[n].offsetLeft - row.children[0].offsetLeft;
+      if (!unit) return;
+      const copies = Math.max(2, Math.ceil(row.parentElement.clientWidth / unit + slide));
+      const keep = [...row.children].slice(0, copies * n);
+      while (keep.length < copies * n) keep.push(...set.map((el) => el.cloneNode(true)));
+      if (keep.length !== row.children.length) row.replaceChildren(...keep);
+      if (band.unit !== unit) {
+        band.unit = unit;
+        row.style.setProperty('--loop', `${-unit}px`);
+        changed = true;
+      }
+    });
+    return changed;
+  }
+  fillBands();
+  window.addEventListener('resize', fillBands); // ScrollTrigger refreshes itself on resize
+  if (document.fonts) document.fonts.ready.then(() => { if (fillBands()) ScrollTrigger.refresh(); });
+
   /* ---------- 1. Scroll progress + playback HUD ---------- */
   const bar = $('#progress-bar');
   gsap.to(bar, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
@@ -329,17 +361,18 @@
 
   /* ---------- 8. Kinetic type band ---------- */
   if (!reduce) {
-    $$('.kinetic-row').forEach((row) => {
-      const dir = Number(row.dataset.dir) || 1;
-      gsap.fromTo(row,
-        { xPercent: dir < 0 ? 0 : -25 },
-        { xPercent: dir < 0 ? -25 : 0, ease: 'none',
-          scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.4 } });
+    bands.filter((b) => b.row.matches('.kinetic-row')).forEach((b) => {
+      const dir = Number(b.row.dataset.dir) || 1;
+      const shifted = () => -b.unit * b.slide;
+      gsap.fromTo(b.row,
+        { x: dir < 0 ? 0 : shifted },
+        { x: dir < 0 ? shifted : 0, ease: 'none',
+          scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.4, invalidateOnRefresh: true } });
     });
     // shapes between the words spin with the scroll (desktop: on phones this repaints
     // the whole giant text row every scroll frame)
-    if (!lite) gsap.to('.kinetic-row i', {
-      rotation: '+=360', ease: 'none',
+    if (!lite) gsap.fromTo('.kinetic', { '--spin': '0deg' }, {
+      '--spin': '360deg', ease: 'none',
       scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.4 }
     });
   }
